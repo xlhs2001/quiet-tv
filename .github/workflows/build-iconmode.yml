@@ -1,0 +1,46 @@
+name: Build IconMode APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android SDK platform
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"'
+
+      - name: Build legacy14 APK
+        run: ./gradlew :app:assembleDebug -PquietCompatibility=legacy14 --console=plain --no-daemon
+
+      - name: Locate and rename APK
+        run: |
+          echo "=== searching APK ==="
+          find . -name "*.apk" -type f
+          APK=$(find . -name "*.apk" -type f | head -1)
+          echo "APK=$APK"
+          cp "$APK" quiet-tv-iconmode-legacy14.apk
+          ls -la quiet-tv-iconmode-legacy14.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: iconmode-legacy14
+          path: quiet-tv-iconmode-legacy14.apk
+          retention-days: 30
