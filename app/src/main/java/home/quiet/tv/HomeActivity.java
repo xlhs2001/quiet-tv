@@ -1058,6 +1058,10 @@ public final class HomeActivity extends androidx.activity.ComponentActivity {
         boolean custom=recovery!=null&&allowLegacyArtwork&&(grouped?recovery.confirmed(pkg,coverKey):recovery.allowed(pkg,coverKey));
         boolean trial=custom&&!grouped&&recovery.trial(pkg,coverKey);
         key+=":cover:"+coverKey+(recovery==null?"":trial?":trial":custom?":confirmed":":stock");
+        // The rendered banner depends on the icon art mode. Without this in the
+        // cache key, switching card/full-icon keeps reusing the old bitmap and the
+        // desktop (and its preview) never visibly changes until a force stop.
+        key+=":artmode:"+desktopSettings.iconArtMode();
         App cached=artworkCache.get(key);
         if(cached!=null){cached.label=entry.label;freshCache.put(key,cached);return cached;}
         App app=new App();app.pkg=pkg;app.label=entry.label;app.artworkKey=key;app.coverKey=coverKey;
