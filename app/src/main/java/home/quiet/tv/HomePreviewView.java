@@ -182,7 +182,10 @@ final class HomePreviewView extends FrameLayout implements SharedPreferences.OnS
         // A draft icon mode changes the artwork itself, so the live-desktop cache
         // (which holds artwork for the committed mode) must not be reused here.
         boolean draftArtMode=!artMode.equals(settings.iconArtMode());
-        HomePreviewCache.Scene local=previous!=null&&previous.key.sameApps(key)?new HomePreviewCache.Scene(key,previous.art,previous.names,previous.gridArt,previous.gridNames,previous.ids,previous.gridIds):draftGrid||draftArtMode?null:HomeActivity.previewScene(key,dockLimit,shape);
+        // In icon mode the live home cache cannot supply artwork (it may still hold
+        // the old card rendering), so always rebuild the scene from the app icons.
+        boolean rebuildArt=DesktopSettingsStore.ICON_ART_ICON.equals(artMode);
+        HomePreviewCache.Scene local=previous!=null&&previous.key.sameApps(key)?new HomePreviewCache.Scene(key,previous.art,previous.names,previous.gridArt,previous.gridNames,previous.ids,previous.gridIds):draftGrid||draftArtMode||rebuildArt?null:HomeActivity.previewScene(key,dockLimit,shape);
         if(local!=null){if(DiagnosticProbe.allow("preview.cache",2000))DiagnosticLog.info("preview.cache","hit=true");++generation;pendingKey=null;failedKey=null;cache.save(local,cache.generation());applyLocalScene(local);return;}
         if(key.equals(failedKey)||key.equals(pendingKey))return;
         final int request=++generation;final long cacheGeneration=cache.generation();pendingKey=key;failedKey=null;
@@ -218,7 +221,10 @@ final class HomePreviewView extends FrameLayout implements SharedPreferences.OnS
         // The live desktop cache may still hold artwork from the committed mode. A
         // draft icon-mode choice must render with the draft so the preview reflects it.
         DesktopSettingsStore settings=new DesktopSettingsStore(context);
-        if(shared!=null&&artMode.equals(settings.iconArtMode()))return shared;
+        // The shared desktop cache holds artwork for whatever mode the live home
+        // last rendered. Only reuse it for the plain card mode; icon artwork must
+        // be rendered from the app icon so a mode change shows up in the preview.
+        if(shared!=null&&DesktopSettingsStore.ICON_ART_CARD.equals(artMode)&&artMode.equals(settings.iconArtMode()))return shared;
         Bitmap image=AppArtwork.load(context,app.info,artMode);
         return AppArtwork.displayedAsContain(context,app.id)?AppArtwork.desktopCover(context,app.id,image):image;
     }
