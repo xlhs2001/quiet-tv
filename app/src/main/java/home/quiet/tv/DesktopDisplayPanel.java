@@ -191,6 +191,7 @@ final class DesktopDisplayPanel extends ManagementPanel implements SharedPrefere
             chinese?new String[]{"默认","高亮描边"}:new String[]{"Default","High-contrast outline"}).twoColumns();
         appearanceChoice(dock,"icon-size",tr("图标大小","Icon size"),new String[]{"small","medium","large"},new String[]{"小","中","大"});
         appearanceChoice(dock,"icon-shape",tr("图标外形","Icon shape"),new String[]{"rectangle","square","circle"},new String[]{"长方形","方形","圆形"});
+        appearanceChoice(dock,DesktopSettingsStore.ICON_ART_MODE,tr("图标模式","Icon art mode"),DesktopSettingsStore.ICON_ART_MODES,chinese?new String[]{"卡片图标","完整图标"}:new String[]{"Card icon","Full icon"});
         appearanceChoice(dock,"dock-limit",tr("显示应用上限","App limit"),new String[]{"5","7","10","12"},new String[]{"5","7","10","12"});
         addDockRow=setting(tr("添加 Dock 应用","Add Dock app"),"","dock-add");addDockRow.displayStyle();addDockRow.tail("arrow");addDockRow.setOnClickListener(v->activity.startActivity(new Intent(activity,HomeAppActionsActivity.class).putExtra("add",true).putExtra("dock",true)));activity.addSetting(dock,addDockRow);
         dockScale=appearanceControl(dock,"dock-scale",tr("Dock 栏大小","Dock size"),70,130,5);
@@ -635,6 +636,7 @@ final class DesktopDisplayPanel extends ManagementPanel implements SharedPrefere
         if(tag.startsWith("appearance-key-sound-theme"))return tr("选择按键音色，开启按键音后可试听。","Choose a sound style. Enable key sounds to hear it.");
         if(tag.startsWith("appearance-wall-")||tag.startsWith("wall-"))return tr("选择桌面背景的来源与更新方式。","Choose the desktop background and update mode.");
         if(tag.startsWith("appearance-dock")||tag.startsWith("display-dock")||tag.startsWith("dock-"))return tr("调整 Dock 的大小、外观与应用显示。","Adjust Dock size, appearance and displayed apps.");
+        if(tag.startsWith("appearance-icon-art-mode"))return tr("卡片图标为彩色底板加小徽标；完整图标让应用图标本身铺满，并跟随图标外形变化。","Card uses a tinted backing with a small logo; full icon fills the tile with the app icon itself and follows the icon shape.");
         if(tag.startsWith("appearance-icon"))return tr("调整应用图标的大小与外形。","Adjust app icon size and shape.");
         if(tag.equals("greeting"))return tr("设置桌面问候语与头像。","Set the desktop greeting and avatar.");
         return tr("调整左侧设置，查看右侧预览效果。","Adjust the settings and view the preview.");
