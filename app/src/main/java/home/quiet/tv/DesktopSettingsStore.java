@@ -94,7 +94,7 @@ final class DesktopSettingsStore {
     boolean recentApps(){return preferences.getBoolean("recent-apps",false);}
     boolean autoOpenUsb(){return preferences.getBoolean("auto-open-usb",false);}
     boolean hideHomeAppsOnSecondScreen(){return preferences.getBoolean("hide-home-apps-on-second-screen",false);}
-    String appListSignature(){return showWatchTv()+":"+appearance("dock-limit")+":"+hideHomeAppsOnSecondScreen()+":"+iconShape();}
+    String appListSignature(){return showWatchTv()+":"+appearance("dock-limit")+":"+hideHomeAppsOnSecondScreen()+":"+iconShape()+":"+iconArtMode();}
     boolean showWatchTv(){return preferences.getBoolean("show-watch-tv",false);}
     static final String[] CONTROL_VISIBILITY={"always","focus"};
     String quickControlVisibility(){return "focus".equals(preferences.getString("quick-control-visibility","always"))?"focus":"always";}
@@ -103,6 +103,11 @@ final class DesktopSettingsStore {
     boolean showAllAppsNames(){return preferences.getBoolean("show-all-apps-names",true);}
     String iconSize(){String value=preferences.getString("icon-size","medium");return "small".equals(value)||"large".equals(value)?value:"medium";}
     String iconShape(){String value=preferences.getString("icon-shape","rectangle");return "square".equals(value)||"circle".equals(value)?value:"rectangle";}
+    // Icon art mode: card = original tinted backing + small centered logo; icon = full-bleed app icon.
+    static final String ICON_ART_MODE="icon-art-mode";
+    static final String ICON_ART_CARD="card",ICON_ART_ICON="icon";
+    static final String[] ICON_ART_MODES={ICON_ART_CARD,ICON_ART_ICON};
+    String iconArtMode(){String value=preferences.getString(ICON_ART_MODE,ICON_ART_CARD);return ICON_ART_ICON.equals(value)?ICON_ART_ICON:ICON_ART_CARD;}
     int appearance(String key){
         int fallback="dock-scale".equals(key)?100:"dock-limit".equals(key)?5:"dock-magnification".equals(key)?120:16;
         // Keep previously pinned apps visible when the former seven-app default was never saved.
@@ -129,6 +134,7 @@ final class DesktopSettingsStore {
         else if("app-title-position".equals(key))valid=java.util.Arrays.asList("hidden","below","top-left").contains(value);
         else if(APP_FOCUS_STYLE.equals(key))valid=java.util.Arrays.asList(APP_FOCUS_STYLES).contains(value);
         else if("icon-shape".equals(key))valid=java.util.Arrays.asList("rectangle","square","circle").contains(value);
+        else if(ICON_ART_MODE.equals(key))valid=java.util.Arrays.asList(ICON_ART_MODES).contains(value);
         else if("dock-magnify".equals(key))valid=value instanceof Boolean;
         else if(GlassStyle.KEY.equals(key))valid=GlassStyle.Mode.find(value)!=null;
         else if(value instanceof Integer){int n=(Integer)value;switch(key){case "dock-scale":valid=n>=70&&n<=130&&n%5==0;break;case "dock-magnification":valid=n>=100&&n<=160&&n%5==0;break;case "dock-limit":valid=n==5||n==7||n==10||n==12;break;}}
