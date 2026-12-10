@@ -125,7 +125,7 @@ final class HomePreviewView extends FrameLayout implements SharedPreferences.OnS
     }
     private void updateSync(DesktopSettingsStore settings,WallpaperCatalog media){
         Map<String,Object> values=new HashMap<>(getContext().getSharedPreferences("desktop-settings",0).getAll());
-        for(String key:new String[]{"icon-size","icon-shape","dock-scale","dock-limit","dock-magnification","home-blur-mode","home-wallpaper-blur","home-wallpaper-brightness","home-wallpaper-fade","second-wallpaper-blur","second-wallpaper-brightness","second-wallpaper-fade","key-sounds","key-sound-theme"})values.remove(key);
+        for(String key:new String[]{"icon-size","icon-shape","icon-art-mode","dock-scale","dock-limit","dock-magnification","home-blur-mode","home-wallpaper-blur","home-wallpaper-brightness","home-wallpaper-fade","second-wallpaper-blur","second-wallpaper-brightness","second-wallpaper-fade","key-sounds","key-sound-theme"})values.remove(key);
         String weatherKey=backgrounds.settingsWeatherKey();
         Object key=Arrays.asList(sceneKey(),getWidth(),secondScreen,values,weatherKey,appearancePreview.get("clock-style"),appearancePreview.get("quick-control-visibility"),string(settings,"icon-size"),string(settings,"icon-shape"),number(settings,"dock-limit"),number(settings,"dock-scale"),number(settings,"dock-magnification"),
             appearancePreview.containsKey("home-blur-mode")?appearancePreview.get("home-blur-mode"):settings.homeBlurMode(),effect("blur",secondScreen?settings.secondWallpaperBlur():settings.homeWallpaperBlur()),effect("brightness",secondScreen?settings.secondWallpaperBrightness():settings.homeWallpaperBrightness()),
@@ -141,7 +141,10 @@ final class HomePreviewView extends FrameLayout implements SharedPreferences.OnS
         });
         owner.updateWeatherBackdrop(backgrounds,backgroundReady==request?weatherKey:null);
         if(failedKey!=null&&failedKey.equals(sceneKey()))sync.failed(request,chinese?"桌面预览无法读取":"Unable to load desktop preview");
-        else if(applied!=null&&applied.key.equals(sceneKey())){sync.ready(request,PreviewSyncState.LOCAL);}
+        // The draft preview context can differ from the committed scene key while a
+        // choice is focused. Rendered artwork is still a valid local frame, so do not
+        // leave the whole preview stuck in "syncing" just because the keys differ.
+        else if(applied!=null){sync.ready(request,PreviewSyncState.LOCAL);}
     }
     void showSecondScreen(boolean second){
         if(secondScreen==second)return;
@@ -162,6 +165,8 @@ final class HomePreviewView extends FrameLayout implements SharedPreferences.OnS
         String context="";
         String shape=string(settings,"icon-shape");
         if(!shape.equals(settings.iconShape()))context+=":icon-shape:"+shape;
+        String artMode=string(settings,DesktopSettingsStore.ICON_ART_MODE);
+        if(!artMode.equals(settings.iconArtMode()))context+=":icon-art-mode:"+artMode;
         int limit=number(settings,"dock-limit");
         if(limit!=settings.appearance("dock-limit"))context+=":dock-limit:"+limit;
         return context.isEmpty()?key:new HomePreviewCache.Key(key.apps,key.wallpaper,key.configuration,context);
@@ -169,11 +174,15 @@ final class HomePreviewView extends FrameLayout implements SharedPreferences.OnS
     private void loadLocalScene(){
         final HomePreviewCache.Key key=sceneKey();final Context context=getContext().getApplicationContext();
         DesktopSettingsStore settings=new DesktopSettingsStore(context);final String shape=string(settings,"icon-shape");
+        final String artMode=string(settings,DesktopSettingsStore.ICON_ART_MODE);
         final int dockLimit=number(settings,"dock-limit");
         boolean draftGrid=settings.showHomeApps()&&settings.hideHomeAppsOnSecondScreen()&&dockLimit!=settings.appearance("dock-limit");
         if(applied!=null&&applied.key.equals(key)){if(pendingKey!=null){++generation;pendingKey=null;}return;}
         HomePreviewCache.Scene saved=cache.scene(),previous=applied!=null?applied:saved;
-        HomePreviewCache.Scene local=previous!=null&&previous.key.sameApps(key)?new HomePreviewCache.Scene(key,previous.art,previous.names,previous.gridArt,previous.gridNames,previous.ids,previous.gridIds):draftGrid?null:HomeActivity.previewScene(key,dockLimit,shape);
+        // A draft icon mode changes the artwork itself, so the live-desktop cache
+        // (which holds artwork for the committed mode) must not be reused here.
+        boolean draftArtMode=!artMode.equals(settings.iconArtMode());
+        HomePreviewCache.Scene local=previous!=null&&previous.key.sameApps(key)?new HomePreviewCache.Scene(key,previous.art,previous.names,previous.gridArt,previous.gridNames,previous.ids,previous.gridIds):draftGrid||draftArtMode?null:HomeActivity.previewScene(key,dockLimit,shape);
         if(local!=null){if(DiagnosticProbe.allow("preview.cache",2000))DiagnosticLog.info("preview.cache","hit=true");++generation;pendingKey=null;failedKey=null;cache.save(local,cache.generation());applyLocalScene(local);return;}
         if(key.equals(failedKey)||key.equals(pendingKey))return;
         final int request=++generation;final long cacheGeneration=cache.generation();pendingKey=key;failedKey=null;
@@ -183,11 +192,11 @@ final class HomePreviewView extends FrameLayout implements SharedPreferences.OnS
                 ArrayList<String> packages=new DockStore(context).load();
                 List<Bitmap> art=new ArrayList<>(),gridArt=new ArrayList<>();List<String> names=new ArrayList<>(),gridNames=new ArrayList<>(),ids=new ArrayList<>(),gridIds=new ArrayList<>();
                 ArrayList<HomeAppCatalog.Entry> catalogApps=new HomeAppCatalog(context).desktop(packages);Map<String,Bitmap> artwork=new HashMap<>();
-                for(String pkg:packages)for(HomeAppCatalog.Entry app:catalogApps)if(pkg.equals(app.id)){ids.add(pkg);names.add(app.label);Bitmap image=previewEntry(context,app,shape);art.add(image);artwork.put(pkg,image);break;}
+                for(String pkg:packages)for(HomeAppCatalog.Entry app:catalogApps)if(pkg.equals(app.id)){ids.add(pkg);names.add(app.label);Bitmap image=previewEntry(context,app,shape,artMode);art.add(image);artwork.put(pkg,image);break;}
                 ArrayList<String> orderedIds=HomeOrderStore.project(new HomeOrderStore(context).displayOrder(),HomeAppCatalog.gridIds(catalogApps));
                 orderedIds=HomeAppCatalog.gridIds(orderedIds,packages,dockLimit,settings.showHomeApps(),settings.hideHomeAppsOnSecondScreen());
                 for(String id:previewGridIds(orderedIds,dockLimit,shape))for(HomeAppCatalog.Entry app:catalogApps)if(id.equals(app.id)){
-                    gridIds.add(id);gridNames.add(app.label);Bitmap image=artwork.get(id);gridArt.add(image!=null?image:previewEntry(context,app,shape));break;
+                    gridIds.add(id);gridNames.add(app.label);Bitmap image=artwork.get(id);gridArt.add(image!=null?image:previewEntry(context,app,shape,artMode));break;
                 }
                 HomePreviewCache.Scene ready=new HomePreviewCache.Scene(key,art,names,gridArt,gridNames,ids,gridIds);main.post(()->{
                     if(destroyed||request!=generation){if(DiagnosticProbe.allow("preview.stale",2000))DiagnosticLog.info("preview.stale","reason=superseded");return;}
@@ -197,17 +206,20 @@ final class HomePreviewView extends FrameLayout implements SharedPreferences.OnS
             }catch(RuntimeException|OutOfMemoryError failure){if(failure instanceof OutOfMemoryError)cache.clear();DiagnosticLog.error("home.preview.load_failed",failure);main.post(()->{if(request==generation&&!destroyed){pendingKey=null;failedKey=key;sync.failed(sync.request(),chinese?"桌面预览无法读取":"Unable to load desktop preview");invalidate();}});}
         });
     }
-    private static Bitmap previewEntry(Context context,HomeAppCatalog.Entry entry,String shape){
+    private static Bitmap previewEntry(Context context,HomeAppCatalog.Entry entry,String shape,String artMode){
         if(AppFolderStore.isFolder(entry.id)){
             Bitmap folder=AppFolderArtwork.forId(context,entry.id,AppFolderArtwork.Shape.from(shape));
             if(folder!=null)return folder;
         }
-        return entry.info==null?HomeEntryArtwork.render(context,entry.label,entry.id):previewArtwork(context,entry);
+        return entry.info==null?HomeEntryArtwork.render(context,entry.label,entry.id):previewArtwork(context,entry,artMode);
     }
-    private static Bitmap previewArtwork(Context context,HomeAppCatalog.Entry app){
+    private static Bitmap previewArtwork(Context context,HomeAppCatalog.Entry app,String artMode){
         Bitmap shared=HomeActivity.previewArtwork(context,app.id);
-        if(shared!=null)return shared;
-        Bitmap image=AppArtwork.load(context,app.info);
+        // The live desktop cache may still hold artwork from the committed mode. A
+        // draft icon-mode choice must render with the draft so the preview reflects it.
+        DesktopSettingsStore settings=new DesktopSettingsStore(context);
+        if(shared!=null&&artMode.equals(settings.iconArtMode()))return shared;
+        Bitmap image=AppArtwork.load(context,app.info,artMode);
         return AppArtwork.displayedAsContain(context,app.id)?AppArtwork.desktopCover(context,app.id,image):image;
     }
     static List<String> previewGridIds(List<String> ordered,int columns,String shape){
@@ -272,7 +284,7 @@ final class HomePreviewView extends FrameLayout implements SharedPreferences.OnS
     }
     void demoDock(boolean enabled){if(dockDemo!=enabled){dockDemo=enabled;refresh();}}
     private int number(DesktopSettingsStore settings,String key){Object value=appearancePreview.get(key);return value instanceof Integer?(Integer)value:settings.appearance(key);}
-    private String string(DesktopSettingsStore settings,String key){Object value=appearancePreview.get(key);return value instanceof String?(String)value:"app-title-position".equals(key)?settings.appTitlePosition():"icon-size".equals(key)?settings.iconSize():settings.iconShape();}
+    private String string(DesktopSettingsStore settings,String key){Object value=appearancePreview.get(key);return value instanceof String?(String)value:"app-title-position".equals(key)?settings.appTitlePosition():"icon-size".equals(key)?settings.iconSize():DesktopSettingsStore.ICON_ART_MODE.equals(key)?settings.iconArtMode():settings.iconShape();}
     private void renderAppearance(HomePreviewCache.Scene ready){
         DesktopSettingsStore settings=new DesktopSettingsStore(getContext());String size=string(settings,"icon-size"),shape=string(settings,"icon-shape");int limit=number(settings,"dock-limit");
         String titlePosition=string(settings,"app-title-position");boolean above="top-left".equals(titlePosition)&&!ready.names.isEmpty(),below="below".equals(titlePosition);
