@@ -25,7 +25,11 @@ final class AppArtwork {
         if(Build.VERSION.SDK_INT>=21){banner=resource(pm,activity.applicationInfo,activity.getBannerResource());if(banner==null)banner=activity.loadBanner(pm);}
         Drawable art=banner!=null?banner:resource(pm,activity.applicationInfo,activity.getIconResource());
         if(art==null)art=info.loadIcon(pm);
+        if(banner==null&&fullIconMode(context))return renderFullIcon(art!=null?art:new QuickControlIcon("app-window"),outputWidth);
         return render(art!=null?art:new QuickControlIcon("app-window"),banner!=null,outputWidth);
+    }
+    private static boolean fullIconMode(Context context){
+        return "icon".equals(context.getSharedPreferences("desktop-settings",0).getString("icon-art-mode","card"));
     }
 
     static Bitmap thumbnail(Context context,String pkg,Drawable fallback,int outputWidth){
@@ -96,6 +100,35 @@ final class AppArtwork {
         android.app.ActivityManager memory=(android.app.ActivityManager)context.getSystemService(Context.ACTIVITY_SERVICE);
         if(memory==null || UiCompat.lowRam(memory) || memory.getMemoryClass()<256)return WIDTH;
         return Math.max(WIDTH,Math.min(720,Math.round(WIDTH*context.getResources().getDisplayMetrics().widthPixels/1920f)));
+    }
+
+    /** Full-icon mode: the app icon itself is drawn large on a transparent card; no tinted backing.
+     *  The artwork view crops it to the selected shape (rectangle/square/circle). */
+    static Bitmap renderFullIcon(Drawable art,int outputWidth){
+        float ratio=outputWidth/(float)WIDTH;
+        int outputHeight=Math.round(HEIGHT*ratio);
+        Bitmap result=Bitmap.createBitmap(outputWidth,outputHeight,Bitmap.Config.ARGB_8888);
+        Canvas canvas=new Canvas(result);
+        if(art==null)return result;
+        // Leave a small inset so the icon does not touch the cropped edge.
+        float inset=0.94f;
+        int nativeWidth=Math.max(1,art.getIntrinsicWidth()),nativeHeight=Math.max(1,art.getIntrinsicHeight());
+        float target=Math.min(outputWidth,outputHeight)*inset;
+        float scale=Math.min(target/nativeWidth,target/nativeHeight);
+        int width=Math.max(1,Math.round(nativeWidth*scale)),height=Math.max(1,Math.round(nativeHeight*scale));
+        Bitmap source=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);
+        Rect bounds=new Rect(art.getBounds());
+        try{
+            Canvas drawing=new Canvas(source);
+            drawing.scale(width/(float)nativeWidth,height/(float)nativeHeight);
+            art.setBounds(0,0,nativeWidth,nativeHeight);
+            art.draw(drawing);
+        }finally{art.setBounds(bounds);}
+        Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
+        canvas.drawBitmap(source,(outputWidth-width)/2f,(outputHeight-height)/2f,paint);
+        source.recycle();
+        result.setHasAlpha(true);
+        return result;
     }
 
     static Bitmap render(Drawable art,boolean banner){return render(art,banner,WIDTH);}
