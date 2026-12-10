@@ -19,13 +19,21 @@ final class AppArtwork {
         if(allowCustom){Bitmap custom=custom(context,info.activityInfo.packageName);if(custom!=null)return custom;}
         return original(context,info,width(context));
     }
+    /** Preview path: render with a draft icon mode even before it is saved. */
+    static Bitmap load(Context context,ResolveInfo info,String artMode){
+        Bitmap artwork=confirmedCustom(context,info.activityInfo.packageName);
+        return artwork!=null?artwork:original(context,info,width(context),"icon".equals(artMode));
+    }
     private static Bitmap original(Context context,ResolveInfo info,int outputWidth){
+        return original(context,info,outputWidth,fullIconMode(context));
+    }
+    private static Bitmap original(Context context,ResolveInfo info,int outputWidth,boolean fullIcon){
         PackageManager pm=context.getPackageManager();Drawable banner=null;
         ActivityInfo activity=info.activityInfo;
         if(Build.VERSION.SDK_INT>=21){banner=resource(pm,activity.applicationInfo,activity.getBannerResource());if(banner==null)banner=activity.loadBanner(pm);}
         Drawable art=banner!=null?banner:resource(pm,activity.applicationInfo,activity.getIconResource());
         if(art==null)art=info.loadIcon(pm);
-        if(banner==null&&fullIconMode(context))return renderFullIcon(art!=null?art:new QuickControlIcon("app-window"),outputWidth);
+        if(banner==null&&fullIcon)return renderFullIcon(art!=null?art:new QuickControlIcon("app-window"),outputWidth);
         return render(art!=null?art:new QuickControlIcon("app-window"),banner!=null,outputWidth);
     }
     private static boolean fullIconMode(Context context){
